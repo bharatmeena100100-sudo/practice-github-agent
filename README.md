@@ -1,2 +1,8 @@
-# practice-github-agent
-Practice repository to learn GitHub Agent, Write Code, Debug, Create Issue, and Git workflows with a mini task tracker app.
+# Practice Task Tracker
+
+यह रिपॉज़िटरी GitHub के **Agent**, **Write Code**, **Debug**, **Create Issue** और **Git** विकल्पों को प्रैक्टिकली समझने के लिए बनाई गई है।
+
+## इसमें क्या है?
+- `index.html`: ऐप का लेआउट और इनपुट/सर्च फ़ील्ड
+- `style.css`: हल्की सफ़ेद और टील थीम स्टाइलिंग
+- `app.js`: टास्क जोड़ने, पूरा करने, हटाने और सर्च करने का लॉजिक
