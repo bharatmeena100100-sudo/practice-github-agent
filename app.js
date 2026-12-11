@@ -19,7 +19,7 @@ function addTask() {
   delBtn.className = "delete-btn";
   delBtn.addEventListener("click", () => {
     // जानबूझकर रखा गया छोटा बग: पूरा li हटाने के बजाय सिर्फ़ span खाली कर रहा है
-    span.textContent = "";
+  li.remove();
   });
 
   li.appendChild(span);
