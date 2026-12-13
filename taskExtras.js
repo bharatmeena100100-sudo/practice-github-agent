@@ -80,7 +80,6 @@
       return { storedTasks, completedItems: fromStorage };
     }
 
-    // यदि localStorage में completed नहीं मिला तो DOM में दिख रहे completed टास्क पकड़ें
     const domCompleted = [];
     document.querySelectorAll("#taskList li.task-item").forEach((li, idx) => {
       const isDomDone =
@@ -136,7 +135,6 @@
     saveMeta(meta);
     saveTasks(remainingTasks);
 
-    // स्क्रीन से भी तुरंत completed आइटम हटाएँ और पेज रिफ्रेश करके app.js स्टेट सिंक करें
     document.querySelectorAll("#taskList li.task-item").forEach((li) => {
       const textEl = findTaskTextElement(li);
       const txt = textEl ? textEl.textContent.trim() : "";
@@ -237,8 +235,8 @@
 
       if (textEl) {
         textEl.style.textDecoration = completed ? "line-through" : "none";
-        textEl.style.wordBreak = "break-word";
-        textEl.style.overflowWrap = "anywhere";
+        textEl.style.wordBreak = "normal";
+        textEl.style.overflowWrap = "break-word";
       }
 
       const taskId =
@@ -255,10 +253,11 @@
         controlsWrap.dataset.extrasKeep = "1";
         controlsWrap.dataset.extrasControls = "1";
         controlsWrap.style.display = "inline-flex";
+        controlsWrap.style.flexWrap = "wrap";
         controlsWrap.style.alignItems = "center";
         controlsWrap.style.gap = "5px";
         controlsWrap.style.flexShrink = "0";
-        controlsWrap.style.marginLeft = "6px";
+        controlsWrap.style.marginLeft = "0";
 
         const prioritySelect = document.createElement("select");
         prioritySelect.dataset.extrasKeep = "1";
