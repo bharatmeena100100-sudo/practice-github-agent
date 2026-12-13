@@ -40,7 +40,6 @@
     return true;
   }
 
-  // Web Audio API से अचीवमेंट साउंड बजाना (forcePlay=true होने पर Test Sound बटन के लिए भी बजेगा)
   function playAchievementSound(forcePlay = false) {
     if (!forcePlay && !isSoundAllowed()) return;
 
@@ -118,7 +117,6 @@
     }
   }
 
-  // टास्क लिस्ट में स्टेटस बटन क्लिक होते ही तुरंत AudioContext तैयार करें और बदलाव जाँचें
   function attachDirectClickListener() {
     const taskList = document.getElementById("taskList");
     if (!taskList || taskList.dataset.soundClickBound === "1") return;
@@ -221,9 +219,10 @@
         schedWrap.dataset.scheduleControls = "1";
         schedWrap.dataset.extrasKeep = "1";
         schedWrap.style.display = "inline-flex";
+        schedWrap.style.flexWrap = "wrap";
         schedWrap.style.alignItems = "center";
         schedWrap.style.gap = "4px";
-        schedWrap.style.marginLeft = "6px";
+        schedWrap.style.marginLeft = "0";
         schedWrap.style.flexShrink = "0";
         schedWrap.style.setProperty("text-decoration", "none", "important");
 
