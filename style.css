@@ -4,6 +4,11 @@
   padding: 0;
 }
 
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   font-family: system-ui, -apple-system, sans-serif;
   background-color: #f4fafa;
@@ -16,6 +21,7 @@ body {
 .container {
   width: 100%;
   max-width: 480px;
+  overflow-x: hidden;
   background: #ffffff;
   border: 1px solid #cce3e3;
   border-radius: 12px;
@@ -37,6 +43,7 @@ h1 {
 
 input {
   flex: 1;
+  min-width: 0;
   padding: 10px 12px;
   border: 1px solid #99d5cf;
   border-radius: 8px;
@@ -61,20 +68,49 @@ ul {
   list-style: none;
 }
 
-li {
+li,
+li.task-item {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   padding: 10px 12px;
   border-bottom: 1px solid #e6f2f1;
+}
+
+.task-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.task-left span {
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: 0 !important;
+  max-width: 100%;
 }
 
 li.done span {
   text-decoration: line-through;
   color: #6b8a8d;
 }
+
 .filter-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 12px 0;
 }
@@ -93,6 +129,7 @@ li.done span {
   color: #ffffff;
   border-color: #0f766e;
 }
+
 /* टास्क पूरा होने (Completed) पर हरा रंग और स्टाइल */
 li.completed .task-left span,
 li.completed span {
@@ -116,6 +153,7 @@ li.completed button {
 li.completed button:hover {
   background-color: #15803d;
 }
+
 .delete-btn {
   background-color: #0d9488;
   padding: 6px 10px;
