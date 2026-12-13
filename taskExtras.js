@@ -27,31 +27,19 @@
     localStorage.setItem(META_KEY, JSON.stringify(meta));
   }
 
-  // 1. ऊपर फ़िल्टर बार में "✓" की जगह साफ़ "Completed" करना
+  // ऊपर फ़िल्टर बटन में "✓" के बजाय शब्दों में "Completed" दिखाना
   function fixFilterLabels() {
     const bar = document.getElementById("taskExtrasBar");
-    const allNodes = document.querySelectorAll("button, a, span, div, label");
+    const taskList = document.getElementById("taskList");
 
-    allNodes.forEach((el) => {
+    document.querySelectorAll("button, a, span, div, label").forEach((el) => {
       if (el.dataset.extrasKeep === "1") return;
       if (bar && bar.contains(el)) return;
-      if (el.closest("li") || el.closest("#taskList")) return;
+      if (taskList && taskList.contains(el)) return;
 
-      const directText = (el.textContent || "").trim();
-      if (directText === "✓" || directText === "✓ Completed") {
-        // यदि अंदर कोई child नहीं है या सिर्फ़ टेक्स्ट है
-        if (el.children.length === 0) {
-          el.textContent = "Completed";
-        } else {
-          Array.from(el.childNodes).forEach((child) => {
-            if (child.nodeType === Node.TEXT_NODE) {
-              const t = child.nodeValue.trim();
-              if (t === "✓" || t === "✓ Completed") {
-                child.nodeValue = "Completed";
-              }
-            }
-          });
-        }
+      const fullText = (el.textContent || "").trim();
+      if (fullText === "✓" || fullText === "✓ Completed") {
+        el.textContent = "Completed";
       }
     });
   }
@@ -427,6 +415,9 @@
   }
 
   window.addEventListener("DOMContentLoaded", runExtras);
+  window.addEventListener("load", () => {
+    setTimeout(fixFilterLabels, 50);
+  });
 
   const observer = new MutationObserver(() => {
     clearTimeout(window.__taskExtrasTimer);
