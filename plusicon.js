@@ -24,5 +24,5 @@
   }
 
   window.addEventListener("DOMContentLoaded", ensurePlusIcon);
-  setTimeout(ensurePlusIcon, 100);
+  setTimeout(ensurePlusicon, 100);
 })();
