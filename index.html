@@ -11,7 +11,12 @@
     <h1>Task Tracker</h1>
     <div class="input-row">
       <input id="taskInput" type="text" placeholder="नया काम लिखें / Enter a task..." />
-      <button id="addBtn">Add</button>
+      <button id="addBtn" type="button">Add</button>
+    </div>
+    <div class="filter-row" aria-label="Task filters">
+      <button type="button" class="filter-btn active" data-filter="all">All</button>
+      <button type="button" class="filter-btn" data-filter="pending">Pending</button>
+      <button type="button" class="filter-btn" data-filter="completed">Completed</button>
     </div>
     <ul id="taskList"></ul>
   </main>

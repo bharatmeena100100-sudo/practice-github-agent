@@ -73,7 +73,49 @@ li.done span {
   text-decoration: line-through;
   color: #6b8a8d;
 }
+.filter-row {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
 
+.filter-btn {
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.filter-btn.active {
+  background: #0f766e;
+  color: #ffffff;
+  border-color: #0f766e;
+}
+/* टास्क पूरा होने (Completed) पर हरा रंग और स्टाइल */
+li.completed .task-left span,
+li.completed span {
+  color: #15803d;
+  text-decoration: line-through;
+}
+
+li.completed .task-left::before {
+  content: "✓";
+  color: #16a34a;
+  font-weight: 700;
+  font-size: 1rem;
+  margin-right: 4px;
+}
+
+li.completed button {
+  background-color: #16a34a;
+  color: #ffffff;
+}
+
+li.completed button:hover {
+  background-color: #15803d;
+}
 .delete-btn {
   background-color: #0d9488;
   padding: 6px 10px;
