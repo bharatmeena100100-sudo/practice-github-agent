@@ -28,6 +28,23 @@
     localStorage.setItem(META_KEY, JSON.stringify(meta));
   }
 
+  // Priority, Edit और अन्य extras कंट्रोल से strike-through हटाना
+  function cleanStrikeFromExtras(li) {
+    const controlsWrap = li.querySelector("[data-extras-controls='1']");
+    if (controlsWrap) {
+      controlsWrap.style.setProperty("text-decoration", "none", "important");
+      controlsWrap.querySelectorAll("*").forEach((el) => {
+        el.style.setProperty("text-decoration", "none", "important");
+      });
+    }
+    li.querySelectorAll("[data-extras-keep='1']").forEach((el) => {
+      el.style.setProperty("text-decoration", "none", "important");
+      el.querySelectorAll("*").forEach((child) => {
+        child.style.setProperty("text-decoration", "none", "important");
+      });
+    });
+  }
+
   // फ़िल्टर बार में Completed बटन का लेबल साफ़ "Completed" बनाए रखना
   function ensureCompletedLabel() {
     const completedBtn = document.querySelector(
@@ -111,7 +128,6 @@
         saveMeta(meta);
         saveTasks(remaining);
 
-        // app.js को ताज़ा स्टेट से दोबारा रेंडर कराने के लिए वर्तमान फ़िल्टर बटन पर क्लिक
         const activeFilterBtn =
           document.querySelector(".filter-row .filter-btn.active") ||
           document.querySelector(".filter-row .filter-btn");
@@ -210,6 +226,7 @@
             prioritySelect.style.backgroundColor = "#fef3c7";
             prioritySelect.style.color = "#92400e";
           }
+          prioritySelect.style.setProperty("text-decoration", "none", "important");
         }
 
         applyPriorityStyle(meta[taskId]);
@@ -219,6 +236,7 @@
           meta[taskId] = chosen;
           saveMeta(meta);
           applyPriorityStyle(chosen);
+          cleanStrikeFromExtras(li);
         });
 
         const editBtn = document.createElement("button");
@@ -274,6 +292,8 @@
           li.appendChild(controlsWrap);
         }
       }
+
+      cleanStrikeFromExtras(li);
     });
   }
 
@@ -299,7 +319,10 @@
         window.__taskExtrasTimer = setTimeout(runOnce, 30);
       });
     }
-    const target = document.getElementById("taskList") || document.querySelector(".filter-row") || document.body;
+    const target =
+      document.getElementById("taskList") ||
+      document.querySelector(".filter-row") ||
+      document.body;
     if (target) {
       observer.observe(target, { childList: true, subtree: true });
     }
