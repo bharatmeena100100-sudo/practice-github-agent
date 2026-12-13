@@ -1,3 +1,23 @@
+// All और Pending के बगल वाले फ़िल्टर बटन में "✓" हटाकर "Completed" लिखना
+  function fixFilterLabels() {
+    const bar = document.getElementById("taskExtrasBar");
+    const taskList = document.getElementById("taskList");
+
+    const allElements = document.querySelectorAll("button, a, span, div, label");
+    for (const el of allElements) {
+      if (el.dataset.extrasKeep === "1") continue;
+      if (bar && bar.contains(el)) continue;
+      if (taskList && taskList.contains(el)) continue;
+
+      const txt = (el.textContent || "").trim();
+      if (txt === "✓" || txt === "✓ Completed" || txt === "✔") {
+        // यदि इस एलिमेंट के अंदर कोई बड़ा चाइल्ड (जैसे taskList या card) नहीं है
+        if (!el.querySelector("#taskList, ul, li, input")) {
+          el.textContent = "Completed";
+        }
+      }
+    }
+  }
 (function () {
   const STORAGE_KEY = "mini_tasks_v1";
   const META_KEY = "mini_task_extras_v1";
