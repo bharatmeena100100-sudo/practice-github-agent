@@ -93,6 +93,29 @@ li.done span {
   color: #ffffff;
   border-color: #0f766e;
 }
+/* टास्क पूरा होने (Completed) पर हरा रंग और स्टाइल */
+li.completed .task-left span,
+li.completed span {
+  color: #15803d;
+  text-decoration: line-through;
+}
+
+li.completed .task-left::before {
+  content: "✓";
+  color: #16a34a;
+  font-weight: 700;
+  font-size: 1rem;
+  margin-right: 4px;
+}
+
+li.completed button {
+  background-color: #16a34a;
+  color: #ffffff;
+}
+
+li.completed button:hover {
+  background-color: #15803d;
+}
 .delete-btn {
   background-color: #0d9488;
   padding: 6px 10px;
