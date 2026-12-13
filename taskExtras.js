@@ -1,6 +1,7 @@
 (function () {
   const STORAGE_KEY = "mini_tasks_v1";
   const META_KEY = "mini_task_extras_v1";
+  let isRendering = false;
 
   function loadTasks() {
     try {
@@ -26,23 +27,35 @@
     localStorage.setItem(META_KEY, JSON.stringify(meta));
   }
 
-  function triggerAppRefresh() {
-    window.dispatchEvent(new Event("storage"));
-    const activeFilter = document.querySelector(".filter-btn.active");
-    if (activeFilter) {
-      activeFilter.click();
+  // टास्क का मुख्य टेक्स्ट ढूँढना (बटन या select को छोड़कर)
+  function findTaskTextElement(li) {
+    const candidates = Array.from(li.querySelectorAll("span, p, div, label"));
+    for (const el of candidates) {
+      if (
+        el.dataset.extrasKeep === "1" ||
+        el.querySelector("button, select, input") ||
+        el.closest("[data-extras-keep='1']")
+      ) {
+        continue;
+      }
+      const txt = (el.textContent || "").trim();
+      if (txt && txt !== "✓" && txt !== "Pending" && txt !== "Delete" && txt !== "Edit") {
+        return el;
+      }
     }
+    return null;
   }
 
-  // 1. Task Counter और Clear Completed बार बनाना
+  // काउंटर और Clear Completed बटन बनाना
   function ensureToolbar() {
     const taskList = document.getElementById("taskList");
-    if (!taskList || !taskList.parentElement) return null;
+    if (!taskList || !taskList.parentElement) return;
 
     let bar = document.getElementById("taskExtrasBar");
     if (!bar) {
       bar = document.createElement("div");
       bar.id = "taskExtrasBar";
+      bar.dataset.extrasKeep = "1";
       bar.style.display = "flex";
       bar.style.flexWrap = "wrap";
       bar.style.justifyContent = "space-between";
@@ -57,11 +70,13 @@
 
       const counterSpan = document.createElement("span");
       counterSpan.id = "taskExtrasCounter";
+      counterSpan.dataset.extrasKeep = "1";
       counterSpan.style.fontWeight = "600";
 
       const clearBtn = document.createElement("button");
       clearBtn.id = "clearCompletedBtn";
       clearBtn.type = "button";
+      clearBtn.dataset.extrasKeep = "1";
       clearBtn.textContent = "Clear Completed";
       clearBtn.style.cursor = "pointer";
       clearBtn.style.padding = "4px 10px";
@@ -80,21 +95,49 @@
             delete meta[String(t.id)];
           }
         });
-
         saveMeta(meta);
         saveTasks(remaining);
-        triggerAppRefresh();
+
+        // DOM से पूरे हुए टास्क हटाएँ
+        const taskListEl = document.getElementById("taskList");
+        if (taskListEl) {
+          Array.from(taskListEl.children).forEach((li) => {
+            const hasCheck = li.textContent.includes("✓") || li.classList.contains("completed");
+            if (hasCheck) {
+              li.remove();
+            }
+          });
+        }
+
+        runExtras();
       });
 
       bar.appendChild(counterSpan);
       bar.appendChild(clearBtn);
       taskList.parentElement.insertBefore(bar, taskList);
     }
-
-    return bar;
   }
 
-  // 2. हर टास्क पर Priority (High/Medium/Low) और Edit बटन जोड़ना
+  // काउंटर अपडेट करना
+  function updateCounter() {
+    const counterEl = document.getElementById("taskExtrasCounter");
+    const taskList = document.getElementById("taskList");
+    if (!counterEl || !taskList) return;
+
+    const tasks = loadTasks();
+    const items = Array.from(taskList.children);
+
+    const total = tasks.length > 0 ? tasks.length : items.length;
+    const completed =
+      tasks.length > 0
+        ? tasks.filter((t) => Boolean(t.completed)).length
+        : items.filter((li) => li.classList.contains("completed") || li.textContent.includes("✓")).length;
+    const pending = Math.max(0, total - completed);
+
+    counterEl.textContent = `Total: ${total} | Pending: ${pending} | Done (✓): ${completed}`;
+  }
+
+  // हर टास्क आइटम पर साफ-सुथरे Priority और Edit कंट्रोल लगाना
   function enhanceTaskItems() {
     const taskList = document.getElementById("taskList");
     if (!taskList) return;
@@ -103,18 +146,16 @@
     const meta = loadMeta();
     const items = Array.from(taskList.children);
 
-    let totalCount = tasks.length;
-    let completedCount = tasks.filter((t) => Boolean(t.completed)).length;
-    let pendingCount = totalCount - completedCount;
-
-    const counterEl = document.getElementById("taskExtrasCounter");
-    if (counterEl) {
-      counterEl.textContent = `Total: ${totalCount} | Pending: ${pendingCount} | Done (✓): ${completedCount}`;
-    }
-
     items.forEach((li, index) => {
       if (li.dataset.extrasEnhanced === "1") return;
       li.dataset.extrasEnhanced = "1";
+
+      // यदि कोई खाली या बेवजह का blank input/select पहले से है तो हटाएँ
+      Array.from(li.querySelectorAll("input[type='text']")).forEach((inp) => {
+        if (!inp.value && !inp.closest("[data-extras-keep='1']")) {
+          inp.remove();
+        }
+      });
 
       const taskObj = tasks[index];
       const taskId = taskObj && taskObj.id != null ? String(taskObj.id) : `idx_${index}`;
@@ -123,6 +164,7 @@
       }
 
       const controlsWrap = document.createElement("span");
+      controlsWrap.dataset.extrasKeep = "1";
       controlsWrap.style.display = "inline-flex";
       controlsWrap.style.alignItems = "center";
       controlsWrap.style.gap = "6px";
@@ -130,6 +172,7 @@
 
       // Priority Dropdown
       const prioritySelect = document.createElement("select");
+      prioritySelect.dataset.extrasKeep = "1";
       prioritySelect.style.padding = "3px 6px";
       prioritySelect.style.borderRadius = "4px";
       prioritySelect.style.border = "1px solid #cbd5e1";
@@ -169,6 +212,7 @@
       // Edit Button
       const editBtn = document.createElement("button");
       editBtn.type = "button";
+      editBtn.dataset.extrasKeep = "1";
       editBtn.textContent = "Edit";
       editBtn.style.cursor = "pointer";
       editBtn.style.padding = "3px 8px";
@@ -178,20 +222,31 @@
       editBtn.style.fontSize = "12px";
 
       editBtn.addEventListener("click", () => {
-        const currentTasks = loadTasks();
-        const target =
-          currentTasks.find((t) => String(t.id) === taskId) || currentTasks[index];
-        if (!target) return;
-
-        const updatedText = prompt("नया टास्क नाम लिखें / Edit task:", target.text);
+        const textEl = findTaskTextElement(li);
+        const currentLabel = textEl ? textEl.textContent.trim() : "";
+        const updatedText = prompt("नया टास्क नाम लिखें / Edit task:", currentLabel);
         if (updatedText === null) return;
 
         const trimmed = updatedText.trim();
         if (!trimmed) return;
 
-        target.text = trimmed;
-        saveTasks(currentTasks);
-        triggerAppRefresh();
+        // 1. स्क्रीन पर तुरंत नया नाम दिखाएँ
+        if (textEl) {
+          textEl.textContent = trimmed;
+        }
+
+        // 2. localStorage में भी अपडेट करें
+        const currentTasks = loadTasks();
+        if (currentTasks.length > 0) {
+          const matchedIndex = currentTasks.findIndex(
+            (t) => t.text === currentLabel || (taskObj && t.id === taskObj.id)
+          );
+          const targetIdx = matchedIndex !== -1 ? matchedIndex : index;
+          if (currentTasks[targetIdx]) {
+            currentTasks[targetIdx].text = trimmed;
+            saveTasks(currentTasks);
+          }
+        }
       });
 
       controlsWrap.appendChild(prioritySelect);
@@ -201,14 +256,22 @@
   }
 
   function runExtras() {
-    ensureToolbar();
-    enhanceTaskItems();
+    if (isRendering) return;
+    isRendering = true;
+    try {
+      ensureToolbar();
+      enhanceTaskItems();
+      updateCounter();
+    } finally {
+      isRendering = false;
+    }
   }
 
   window.addEventListener("DOMContentLoaded", runExtras);
 
   const observer = new MutationObserver(() => {
-    setTimeout(runExtras, 0);
+    clearTimeout(window.__taskExtrasTimer);
+    window.__taskExtrasTimer = setTimeout(runExtras, 30);
   });
 
   observer.observe(document.body || document.documentElement, {
