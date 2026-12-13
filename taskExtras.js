@@ -27,14 +27,26 @@
     localStorage.setItem(META_KEY, JSON.stringify(meta));
   }
 
-  // All और Pending के बगल वाले Completed बटन में "Completed" पक्का करना
+  // All और Pending के बगल वाले फ़िल्टर बटन में "✓" हटाकर "Completed" लिखना
   function fixFilterLabels() {
     const completedBtn = document.querySelector(
-      '.filter-btn[data-filter="completed"], button[data-filter="completed"]'
+      '.filter-row button:nth-child(3), .filter-btn[data-filter="completed"], button[data-filter="completed"]'
     );
-    if (completedBtn && (completedBtn.textContent || "").trim() !== "Completed") {
-      completedBtn.textContent = "Completed";
+    if (completedBtn) {
+      const current = (completedBtn.textContent || "").trim();
+      if (current !== "Completed") {
+        completedBtn.innerHTML = "Completed";
+      }
     }
+
+    // यदि कहीं और भी अकेला "✓" फ़िल्टर बटन है तो उसे भी "Completed" करें
+    document.querySelectorAll(".filter-row button, .filter-btn").forEach((btn) => {
+      if (btn.dataset.extrasKeep === "1") return;
+      const t = (btn.textContent || "").trim();
+      if (t === "✓" || t === "✓ Completed") {
+        btn.innerHTML = "Completed";
+      }
+    });
   }
 
   // टास्क के अंदर डुप्लिकेट "✓" हटाना
