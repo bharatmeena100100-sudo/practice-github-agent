@@ -27,26 +27,51 @@
     localStorage.setItem(META_KEY, JSON.stringify(meta));
   }
 
-  // टास्क का मुख्य टेक्स्ट ढूँढना (बटन या select को छोड़कर)
+  // किसी भी फालतू/खाली सफ़ेद बॉक्स को हटाना
+  function cleanStrayBoxes() {
+    const taskList = document.getElementById("taskList");
+    const root = taskList && taskList.parentElement ? taskList.parentElement : document.body;
+    if (!root) return;
+
+    root.querySelectorAll("input, textarea").forEach((el) => {
+      if (el.closest("#taskExtrasBar")) return;
+      const isMainAddInput =
+        el.id && /task|todo|input|new/i.test(el.id) && !el.closest("li");
+      if (!isMainAddInput && el.closest("li")) {
+        el.remove();
+      }
+    });
+  }
+
+  // टास्क का मुख्य टेक्स्ट एलिमेंट ढूँढना
   function findTaskTextElement(li) {
     const candidates = Array.from(li.querySelectorAll("span, p, div, label"));
     for (const el of candidates) {
       if (
         el.dataset.extrasKeep === "1" ||
-        el.querySelector("button, select, input") ||
-        el.closest("[data-extras-keep='1']")
+        el.closest("[data-extras-keep='1']") ||
+        el.querySelector("button, select, input")
       ) {
         continue;
       }
       const txt = (el.textContent || "").trim();
-      if (txt && txt !== "✓" && txt !== "Pending" && txt !== "Delete" && txt !== "Edit") {
+      if (
+        txt &&
+        txt !== "✓" &&
+        txt !== "Pending" &&
+        txt !== "Delete" &&
+        txt !== "Edit" &&
+        txt !== "High" &&
+        txt !== "Medium" &&
+        txt !== "Low"
+      ) {
         return el;
       }
     }
     return null;
   }
 
-  // काउंटर और Clear Completed बटन बनाना
+  // काउंटर और Clear Completed बार बनाना
   function ensureToolbar() {
     const taskList = document.getElementById("taskList");
     if (!taskList || !taskList.parentElement) return;
@@ -67,11 +92,13 @@
       bar.style.border = "1px solid #e2e8f0";
       bar.style.borderRadius = "6px";
       bar.style.fontSize = "13px";
+      bar.style.textDecoration = "none";
 
       const counterSpan = document.createElement("span");
       counterSpan.id = "taskExtrasCounter";
       counterSpan.dataset.extrasKeep = "1";
       counterSpan.style.fontWeight = "600";
+      counterSpan.style.textDecoration = "none";
 
       const clearBtn = document.createElement("button");
       clearBtn.id = "clearCompletedBtn";
@@ -83,6 +110,7 @@
       clearBtn.style.borderRadius = "5px";
       clearBtn.style.border = "1px solid #cbd5e1";
       clearBtn.style.backgroundColor = "#ffffff";
+      clearBtn.style.textDecoration = "none";
 
       clearBtn.addEventListener("click", () => {
         const currentTasks = loadTasks();
@@ -98,11 +126,11 @@
         saveMeta(meta);
         saveTasks(remaining);
 
-        // DOM से पूरे हुए टास्क हटाएँ
         const taskListEl = document.getElementById("taskList");
         if (taskListEl) {
           Array.from(taskListEl.children).forEach((li) => {
-            const hasCheck = li.textContent.includes("✓") || li.classList.contains("completed");
+            const hasCheck =
+              li.textContent.includes("✓") || li.classList.contains("completed");
             if (hasCheck) {
               li.remove();
             }
@@ -118,7 +146,7 @@
     }
   }
 
-  // काउंटर अपडेट करना
+  // काउंटर को "Total | Pending | Completed" में अपडेट करना
   function updateCounter() {
     const counterEl = document.getElementById("taskExtrasCounter");
     const taskList = document.getElementById("taskList");
@@ -131,13 +159,15 @@
     const completed =
       tasks.length > 0
         ? tasks.filter((t) => Boolean(t.completed)).length
-        : items.filter((li) => li.classList.contains("completed") || li.textContent.includes("✓")).length;
+        : items.filter(
+            (li) => li.classList.contains("completed") || li.textContent.includes("✓")
+          ).length;
     const pending = Math.max(0, total - completed);
 
-    counterEl.textContent = `Total: ${total} | Pending: ${pending} | Done (✓): ${completed}`;
+    counterEl.textContent = `Total: ${total} | Pending: ${pending} | Completed: ${completed}`;
   }
 
-  // हर टास्क आइटम पर साफ-सुथरे Priority और Edit कंट्रोल लगाना
+  // हर टास्क पर बिना लाइन-थ्रू के Priority और Edit बटन लगाना
   function enhanceTaskItems() {
     const taskList = document.getElementById("taskList");
     if (!taskList) return;
@@ -147,111 +177,118 @@
     const items = Array.from(taskList.children);
 
     items.forEach((li, index) => {
-      if (li.dataset.extrasEnhanced === "1") return;
-      li.dataset.extrasEnhanced = "1";
-
-      // यदि कोई खाली या बेवजह का blank input/select पहले से है तो हटाएँ
-      Array.from(li.querySelectorAll("input[type='text']")).forEach((inp) => {
-        if (!inp.value && !inp.closest("[data-extras-keep='1']")) {
-          inp.remove();
-        }
-      });
-
+      let controlsWrap = li.querySelector("[data-extras-controls='1']");
       const taskObj = tasks[index];
-      const taskId = taskObj && taskObj.id != null ? String(taskObj.id) : `idx_${index}`;
+      const taskId =
+        taskObj && taskObj.id != null ? String(taskObj.id) : `idx_${index}`;
       if (!meta[taskId]) {
         meta[taskId] = "Medium";
       }
 
-      const controlsWrap = document.createElement("span");
-      controlsWrap.dataset.extrasKeep = "1";
-      controlsWrap.style.display = "inline-flex";
-      controlsWrap.style.alignItems = "center";
-      controlsWrap.style.gap = "6px";
-      controlsWrap.style.marginLeft = "8px";
+      if (!controlsWrap) {
+        controlsWrap = document.createElement("span");
+        controlsWrap.dataset.extrasKeep = "1";
+        controlsWrap.dataset.extrasControls = "1";
+        controlsWrap.style.display = "inline-flex";
+        controlsWrap.style.alignItems = "center";
+        controlsWrap.style.gap = "6px";
+        controlsWrap.style.marginLeft = "8px";
+        controlsWrap.style.textDecoration = "none";
 
-      // Priority Dropdown
-      const prioritySelect = document.createElement("select");
-      prioritySelect.dataset.extrasKeep = "1";
-      prioritySelect.style.padding = "3px 6px";
-      prioritySelect.style.borderRadius = "4px";
-      prioritySelect.style.border = "1px solid #cbd5e1";
-      prioritySelect.style.fontSize = "12px";
-      prioritySelect.style.cursor = "pointer";
+        // Priority Dropdown
+        const prioritySelect = document.createElement("select");
+        prioritySelect.dataset.extrasKeep = "1";
+        prioritySelect.style.padding = "3px 6px";
+        prioritySelect.style.borderRadius = "4px";
+        prioritySelect.style.border = "1px solid #cbd5e1";
+        prioritySelect.style.fontSize = "12px";
+        prioritySelect.style.cursor = "pointer";
+        prioritySelect.style.textDecoration = "none";
 
-      ["High", "Medium", "Low"].forEach((level) => {
-        const opt = document.createElement("option");
-        opt.value = level;
-        opt.textContent = level;
-        if (meta[taskId] === level) opt.selected = true;
-        prioritySelect.appendChild(opt);
-      });
+        ["High", "Medium", "Low"].forEach((level) => {
+          const opt = document.createElement("option");
+          opt.value = level;
+          opt.textContent = level;
+          if (meta[taskId] === level) opt.selected = true;
+          prioritySelect.appendChild(opt);
+        });
 
-      function applyPriorityStyle(level) {
-        if (level === "High") {
-          prioritySelect.style.backgroundColor = "#fee2e2";
-          prioritySelect.style.color = "#b91c1c";
-        } else if (level === "Low") {
-          prioritySelect.style.backgroundColor = "#e0f2fe";
-          prioritySelect.style.color = "#0369a1";
-        } else {
-          prioritySelect.style.backgroundColor = "#fef3c7";
-          prioritySelect.style.color = "#92400e";
-        }
-      }
-
-      applyPriorityStyle(meta[taskId]);
-
-      prioritySelect.addEventListener("change", (e) => {
-        const chosen = e.target.value;
-        meta[taskId] = chosen;
-        saveMeta(meta);
-        applyPriorityStyle(chosen);
-      });
-
-      // Edit Button
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.dataset.extrasKeep = "1";
-      editBtn.textContent = "Edit";
-      editBtn.style.cursor = "pointer";
-      editBtn.style.padding = "3px 8px";
-      editBtn.style.borderRadius = "4px";
-      editBtn.style.border = "1px solid #cbd5e1";
-      editBtn.style.backgroundColor = "#ffffff";
-      editBtn.style.fontSize = "12px";
-
-      editBtn.addEventListener("click", () => {
-        const textEl = findTaskTextElement(li);
-        const currentLabel = textEl ? textEl.textContent.trim() : "";
-        const updatedText = prompt("नया टास्क नाम लिखें / Edit task:", currentLabel);
-        if (updatedText === null) return;
-
-        const trimmed = updatedText.trim();
-        if (!trimmed) return;
-
-        // 1. स्क्रीन पर तुरंत नया नाम दिखाएँ
-        if (textEl) {
-          textEl.textContent = trimmed;
-        }
-
-        // 2. localStorage में भी अपडेट करें
-        const currentTasks = loadTasks();
-        if (currentTasks.length > 0) {
-          const matchedIndex = currentTasks.findIndex(
-            (t) => t.text === currentLabel || (taskObj && t.id === taskObj.id)
-          );
-          const targetIdx = matchedIndex !== -1 ? matchedIndex : index;
-          if (currentTasks[targetIdx]) {
-            currentTasks[targetIdx].text = trimmed;
-            saveTasks(currentTasks);
+        function applyPriorityStyle(level) {
+          prioritySelect.style.textDecoration = "none";
+          if (level === "High") {
+            prioritySelect.style.backgroundColor = "#fee2e2";
+            prioritySelect.style.color = "#b91c1c";
+          } else if (level === "Low") {
+            prioritySelect.style.backgroundColor = "#e0f2fe";
+            prioritySelect.style.color = "#0369a1";
+          } else {
+            prioritySelect.style.backgroundColor = "#fef3c7";
+            prioritySelect.style.color = "#92400e";
           }
         }
-      });
 
-      controlsWrap.appendChild(prioritySelect);
-      controlsWrap.appendChild(editBtn);
-      li.appendChild(controlsWrap);
+        applyPriorityStyle(meta[taskId]);
+
+        prioritySelect.addEventListener("change", (e) => {
+          const chosen = e.target.value;
+          meta[taskId] = chosen;
+          saveMeta(meta);
+          applyPriorityStyle(chosen);
+        });
+
+        // Edit Button
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.dataset.extrasKeep = "1";
+        editBtn.textContent = "Edit";
+        editBtn.style.cursor = "pointer";
+        editBtn.style.padding = "3px 8px";
+        editBtn.style.borderRadius = "4px";
+        editBtn.style.border = "1px solid #cbd5e1";
+        editBtn.style.backgroundColor = "#ffffff";
+        editBtn.style.color = "#1e293b";
+        editBtn.style.fontSize = "12px";
+        editBtn.style.textDecoration = "none";
+
+        editBtn.addEventListener("click", () => {
+          const textEl = findTaskTextElement(li);
+          const currentLabel = textEl ? textEl.textContent.trim() : "";
+          const updatedText = prompt(
+            "नया टास्क नाम लिखें / Edit task:",
+            currentLabel
+          );
+          if (updatedText === null) return;
+
+          const trimmed = updatedText.trim();
+          if (!trimmed) return;
+
+          if (textEl) {
+            textEl.textContent = trimmed;
+          }
+
+          const currentTasks = loadTasks();
+          if (currentTasks.length > 0) {
+            const matchedIndex = currentTasks.findIndex(
+              (t) => t.text === currentLabel || (taskObj && t.id === taskObj.id)
+            );
+            const targetIdx = matchedIndex !== -1 ? matchedIndex : index;
+            if (currentTasks[targetIdx]) {
+              currentTasks[targetIdx].text = trimmed;
+              saveTasks(currentTasks);
+            }
+          }
+        });
+
+        controlsWrap.appendChild(prioritySelect);
+        controlsWrap.appendChild(editBtn);
+        li.appendChild(controlsWrap);
+      }
+
+      // हर बार सुनिश्चित करें कि Priority और Edit पर कट की लाइन न आए
+      controlsWrap.style.textDecoration = "none";
+      controlsWrap.querySelectorAll("select, button, option").forEach((node) => {
+        node.style.textDecoration = "none";
+      });
     });
   }
 
@@ -259,6 +296,7 @@
     if (isRendering) return;
     isRendering = true;
     try {
+      cleanStrayBoxes();
       ensureToolbar();
       enhanceTaskItems();
       updateCounter();
