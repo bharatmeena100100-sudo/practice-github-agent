@@ -28,7 +28,6 @@
     localStorage.setItem(META_KEY, JSON.stringify(meta));
   }
 
-  // Priority, Edit और अन्य extras कंट्रोल से strike-through हटाना
   function cleanStrikeFromExtras(li) {
     const controlsWrap = li.querySelector("[data-extras-controls='1']");
     if (controlsWrap) {
@@ -45,7 +44,6 @@
     });
   }
 
-  // फ़िल्टर बार में Completed बटन का लेबल साफ़ "Completed" बनाए रखना
   function ensureCompletedLabel() {
     const completedBtn = document.querySelector(
       '.filter-row button[data-filter="completed"], .filter-btn[data-filter="completed"]'
@@ -72,6 +70,42 @@
       return taskObj.completed;
     }
     return li.classList.contains("completed");
+  }
+
+  function handleClearCompleted() {
+    const currentTasks = loadTasks();
+    const completedTasks = currentTasks.filter((t) => Boolean(t.completed));
+
+    if (completedTasks.length === 0) {
+      alert("कोई Completed टास्क नहीं है। / No completed tasks to clear.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `क्या आप सभी (${completedTasks.length}) Completed टास्क हमेशा के लिए डिलीट करना चाहते हैं? / Delete all completed tasks permanently?`
+    );
+    if (!confirmed) return;
+
+    const remainingTasks = currentTasks.filter((t) => !t.completed);
+    const meta = loadMeta();
+
+    completedTasks.forEach((t) => {
+      if (t.id != null) {
+        delete meta[String(t.id)];
+      }
+    });
+
+    saveMeta(meta);
+    saveTasks(remainingTasks);
+
+    const activeFilterBtn =
+      document.querySelector(".filter-row .filter-btn.active") ||
+      document.querySelector(".filter-row .filter-btn");
+    if (activeFilterBtn) {
+      activeFilterBtn.click();
+    } else {
+      location.reload();
+    }
   }
 
   function ensureToolbar() {
@@ -115,32 +149,17 @@
       clearBtn.style.fontSize = "12px";
       clearBtn.style.fontWeight = "500";
 
-      clearBtn.addEventListener("click", () => {
-        const currentTasks = loadTasks();
-        const remaining = currentTasks.filter((t) => !t.completed);
-        const meta = loadMeta();
-
-        currentTasks.forEach((t) => {
-          if (t.completed && t.id != null) {
-            delete meta[String(t.id)];
-          }
-        });
-        saveMeta(meta);
-        saveTasks(remaining);
-
-        const activeFilterBtn =
-          document.querySelector(".filter-row .filter-btn.active") ||
-          document.querySelector(".filter-row .filter-btn");
-        if (activeFilterBtn) {
-          activeFilterBtn.click();
-        } else {
-          location.reload();
-        }
-      });
+      clearBtn.addEventListener("click", handleClearCompleted);
 
       bar.appendChild(counterSpan);
       bar.appendChild(clearBtn);
       taskList.parentElement.insertBefore(bar, taskList);
+    } else {
+      const existingBtn = document.getElementById("clearCompletedBtn");
+      if (existingBtn && !existingBtn.dataset.boundClear) {
+        existingBtn.dataset.boundClear = "1";
+        existingBtn.addEventListener("click", handleClearCompleted);
+      }
     }
   }
 
