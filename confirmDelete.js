@@ -36,9 +36,14 @@
     true
   );
 
-  // टास्क पूरा होने पर बटन में सिर्फ़ "✓" दिखाएँ
+  // सिर्फ़ टास्क लिस्ट (#taskList) के अंदर पूरे हुए टास्क के बटन पर "✓" दिखाएँ
+  // फ़िल्टर बार (.filter-row) के "Completed" बटन को न छुएँ
   function updateCheckButtons() {
-    document.querySelectorAll("button").forEach((btn) => {
+    const taskList = document.getElementById("taskList");
+    if (!taskList) return;
+
+    taskList.querySelectorAll("button").forEach((btn) => {
+      if (btn.dataset.extrasKeep === "1") return;
       const text = btn.textContent.trim();
       if (text === "✓ Completed" || text === "Completed") {
         btn.textContent = "✓";
@@ -47,8 +52,11 @@
   }
 
   window.addEventListener("DOMContentLoaded", updateCheckButtons);
-  new MutationObserver(updateCheckButtons).observe(document.body || document.documentElement, {
-    childList: true,
-    subtree: true,
-  });
+  new MutationObserver(updateCheckButtons).observe(
+    document.body || document.documentElement,
+    {
+      childList: true,
+      subtree: true,
+    }
+  );
 })();
