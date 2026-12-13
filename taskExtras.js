@@ -27,7 +27,24 @@
     localStorage.setItem(META_KEY, JSON.stringify(meta));
   }
 
-  // किसी भी फालतू/खाली सफ़ेद बॉक्स को हटाना
+  // 1. ऊपर फ़िल्टर बार में "✓" की जगह "Completed" करना
+  function fixFilterLabels() {
+    const taskList = document.getElementById("taskList");
+    const container = taskList && taskList.parentElement ? taskList.parentElement : document.body;
+    if (!container) return;
+
+    container.querySelectorAll("button, a, span").forEach((el) => {
+      if (el.dataset.extrasKeep === "1" || el.closest("li") || el.closest("#taskExtrasBar")) {
+        return;
+      }
+      const txt = (el.textContent || "").trim();
+      if (txt === "✓" || txt === "✓ Completed") {
+        el.textContent = "Completed";
+      }
+    });
+  }
+
+  // 2. फालतू इनपुट बॉक्स हटाना
   function cleanStrayBoxes() {
     const taskList = document.getElementById("taskList");
     const root = taskList && taskList.parentElement ? taskList.parentElement : document.body;
@@ -59,6 +76,7 @@
         txt &&
         txt !== "✓" &&
         txt !== "Pending" &&
+        txt !== "Completed" &&
         txt !== "Delete" &&
         txt !== "Edit" &&
         txt !== "High" &&
@@ -69,6 +87,47 @@
       }
     }
     return null;
+  }
+
+  // टास्क के पूरा होने (Completed) की स्थिति जांचना
+  function isTaskCompleted(li, taskObj) {
+    if (taskObj && typeof taskObj.completed === "boolean") {
+      return taskObj.completed;
+    }
+    if (li.classList.contains("completed") || li.dataset.completed === "true") {
+      return true;
+    }
+    const textEl = findTaskTextElement(li);
+    if (textEl && getComputedStyle(textEl).textDecorationLine.includes("line-through")) {
+      return true;
+    }
+    return false;
+  }
+
+  // Completed टास्क पर बीच की लाइन (line-through) और "✓" बनाए रखना
+  function applyCompletedVisual(li, completed) {
+    const textEl = findTaskTextElement(li);
+    if (textEl) {
+      textEl.style.textDecoration = completed ? "line-through" : "none";
+    }
+    if (completed) {
+      li.classList.add("completed");
+      li.dataset.completed = "true";
+    } else {
+      li.classList.remove("completed");
+      li.dataset.completed = "false";
+    }
+
+    // टास्क के अंदर वाले completion बटन/बैज पर "✓" दिखाएँ
+    li.querySelectorAll("button, span").forEach((el) => {
+      if (el.dataset.extrasKeep === "1" || el.closest("[data-extras-keep='1']")) return;
+      const t = (el.textContent || "").trim();
+      if (completed && (t === "Pending" || t === "Completed" || t === "✓")) {
+        el.textContent = "✓";
+      } else if (!completed && t === "✓") {
+        el.textContent = "Pending";
+      }
+    });
   }
 
   // काउंटर और Clear Completed बार बनाना
@@ -115,9 +174,8 @@
       clearBtn.addEventListener("click", () => {
         const currentTasks = loadTasks();
         const remaining = currentTasks.filter((t) => !t.completed);
-        if (remaining.length === currentTasks.length) return;
-
         const meta = loadMeta();
+
         currentTasks.forEach((t) => {
           if (t.completed && t.id != null) {
             delete meta[String(t.id)];
@@ -130,7 +188,9 @@
         if (taskListEl) {
           Array.from(taskListEl.children).forEach((li) => {
             const hasCheck =
-              li.textContent.includes("✓") || li.classList.contains("completed");
+              li.textContent.includes("✓") ||
+              li.classList.contains("completed") ||
+              li.dataset.completed === "true";
             if (hasCheck) {
               li.remove();
             }
@@ -146,7 +206,7 @@
     }
   }
 
-  // काउंटर को "Total | Pending | Completed" में अपडेट करना
+  // काउंटर अपडेट करना
   function updateCounter() {
     const counterEl = document.getElementById("taskExtrasCounter");
     const taskList = document.getElementById("taskList");
@@ -160,14 +220,17 @@
       tasks.length > 0
         ? tasks.filter((t) => Boolean(t.completed)).length
         : items.filter(
-            (li) => li.classList.contains("completed") || li.textContent.includes("✓")
+            (li) =>
+              li.classList.contains("completed") ||
+              li.dataset.completed === "true" ||
+              li.textContent.includes("✓")
           ).length;
     const pending = Math.max(0, total - completed);
 
     counterEl.textContent = `Total: ${total} | Pending: ${pending} | Completed: ${completed}`;
   }
 
-  // हर टास्क पर बिना लाइन-थ्रू के Priority और Edit बटन लगाना
+  // हर टास्क पर Priority और Edit जोड़ना
   function enhanceTaskItems() {
     const taskList = document.getElementById("taskList");
     if (!taskList) return;
@@ -177,8 +240,11 @@
     const items = Array.from(taskList.children);
 
     items.forEach((li, index) => {
-      let controlsWrap = li.querySelector("[data-extras-controls='1']");
       const taskObj = tasks[index];
+      const completed = isTaskCompleted(li, taskObj);
+      applyCompletedVisual(li, completed);
+
+      let controlsWrap = li.querySelector("[data-extras-controls='1']");
       const taskId =
         taskObj && taskObj.id != null ? String(taskObj.id) : `idx_${index}`;
       if (!meta[taskId]) {
@@ -195,7 +261,6 @@
         controlsWrap.style.marginLeft = "8px";
         controlsWrap.style.textDecoration = "none";
 
-        // Priority Dropdown
         const prioritySelect = document.createElement("select");
         prioritySelect.dataset.extrasKeep = "1";
         prioritySelect.style.padding = "3px 6px";
@@ -236,7 +301,6 @@
           applyPriorityStyle(chosen);
         });
 
-        // Edit Button
         const editBtn = document.createElement("button");
         editBtn.type = "button";
         editBtn.dataset.extrasKeep = "1";
@@ -253,6 +317,8 @@
         editBtn.addEventListener("click", () => {
           const textEl = findTaskTextElement(li);
           const currentLabel = textEl ? textEl.textContent.trim() : "";
+          const wasCompleted = isTaskCompleted(li, taskObj);
+
           const updatedText = prompt(
             "नया टास्क नाम लिखें / Edit task:",
             currentLabel
@@ -274,9 +340,16 @@
             const targetIdx = matchedIndex !== -1 ? matchedIndex : index;
             if (currentTasks[targetIdx]) {
               currentTasks[targetIdx].text = trimmed;
+              if (wasCompleted) {
+                currentTasks[targetIdx].completed = true;
+              }
               saveTasks(currentTasks);
             }
           }
+
+          // नाम बदलने के बाद भी Completed होने पर कट लाइन ("line-through") और "✓" कायम रखें
+          applyCompletedVisual(li, wasCompleted);
+          updateCounter();
         });
 
         controlsWrap.appendChild(prioritySelect);
@@ -284,7 +357,6 @@
         li.appendChild(controlsWrap);
       }
 
-      // हर बार सुनिश्चित करें कि Priority और Edit पर कट की लाइन न आए
       controlsWrap.style.textDecoration = "none";
       controlsWrap.querySelectorAll("select, button, option").forEach((node) => {
         node.style.textDecoration = "none";
@@ -296,6 +368,7 @@
     if (isRendering) return;
     isRendering = true;
     try {
+      fixFilterLabels();
       cleanStrayBoxes();
       ensureToolbar();
       enhanceTaskItems();
