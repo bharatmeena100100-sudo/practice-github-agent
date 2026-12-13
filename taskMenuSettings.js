@@ -4,7 +4,7 @@
   let observer = null;
 
   const DEFAULT_SETTINGS = {
-    theme: "sky-teal", // "sky-teal" या "dark"
+    theme: "sky-teal",
     soundEnabled: true,
     showScheduleBadge: true,
   };
@@ -35,7 +35,6 @@
     const isDark = settings.theme === "dark";
     document.body.dataset.taskTheme = settings.theme;
 
-    // पेज और मुख्य कंटेनर की थीम
     document.body.style.backgroundColor = isDark ? "#0f172a" : "#f0fdfa";
     document.body.style.color = isDark ? "#f1f5f9" : "#134e4a";
 
@@ -61,7 +60,6 @@
       input.style.borderColor = isDark ? "#475569" : "#5eead4";
     }
 
-    // Extras toolbar थीम
     const extrasBar = document.getElementById("taskExtrasBar");
     if (extrasBar) {
       extrasBar.style.backgroundColor = isDark ? "#0f172a" : "#f0fdfa";
@@ -78,7 +76,6 @@
       clearBtn.style.borderColor = isDark ? "#475569" : "#5eead4";
     }
 
-    // टास्क आइटम की थीम और schedule badge visibility
     document.querySelectorAll("#taskList li.task-item").forEach((li) => {
       li.style.backgroundColor = isDark ? "#1e293b" : "#ffffff";
       li.style.color = isDark ? "#f1f5f9" : "#134e4a";
@@ -104,7 +101,6 @@
       }
     });
 
-    // साइड मेनू पैनल की थीम
     const drawer = document.getElementById("sideMenuDrawer");
     if (drawer) {
       drawer.style.backgroundColor = isDark ? "#1e293b" : "#ffffff";
@@ -114,32 +110,48 @@
   }
 
   function ensureSideMenuAndSettings() {
-    if (document.getElementById("sideMenuToggleBtn")) return;
+    const container = document.querySelector(".container");
+    if (!container) return;
 
     const settings = loadSettings();
     window.__miniTaskSettings = settings;
 
-    // बगल में खोलने वाला मेनू बटन
-    const toggleBtn = document.createElement("button");
-    toggleBtn.id = "sideMenuToggleBtn";
-    toggleBtn.type = "button";
-    toggleBtn.dataset.extrasKeep = "1";
-    toggleBtn.innerHTML = "☰ Menu";
-    toggleBtn.style.position = "fixed";
-    toggleBtn.style.top = "14px";
-    toggleBtn.style.left = "14px";
-    toggleBtn.style.zIndex = "1001";
-    toggleBtn.style.padding = "8px 12px";
-    toggleBtn.style.borderRadius = "8px";
-    toggleBtn.style.border = "1px solid #5eead4";
-    toggleBtn.style.backgroundColor = "#0f766e";
-    toggleBtn.style.color = "#ffffff";
-    toggleBtn.style.fontSize = "13px";
-    toggleBtn.style.fontWeight = "600";
-    toggleBtn.style.cursor = "pointer";
-    toggleBtn.style.boxShadow = "0 4px 12px rgba(15, 118, 110, 0.2)";
+    // .container के ठीक ऊपर टॉप बार में Menu बटन
+    let topBar = document.getElementById("topMenuBar");
+    if (!topBar) {
+      topBar = document.createElement("div");
+      topBar.id = "topMenuBar";
+      topBar.dataset.extrasKeep = "1";
+      topBar.style.display = "flex";
+      topBar.style.alignItems = "center";
+      topBar.style.justifyContent = "space-between";
+      topBar.style.marginBottom = "10px";
 
-    // बैकड्रॉप
+      const toggleBtn = document.createElement("button");
+      toggleBtn.id = "sideMenuToggleBtn";
+      toggleBtn.type = "button";
+      toggleBtn.dataset.extrasKeep = "1";
+      toggleBtn.textContent = "☰ Menu";
+      toggleBtn.style.padding = "7px 12px";
+      toggleBtn.style.borderRadius = "7px";
+      toggleBtn.style.fontSize = "13px";
+      toggleBtn.style.fontWeight = "600";
+
+      const modeTag = document.createElement("span");
+      modeTag.id = "activeThemeBadge";
+      modeTag.dataset.extrasKeep = "1";
+      modeTag.style.fontSize = "12px";
+      modeTag.style.opacity = "0.8";
+      modeTag.textContent =
+        settings.theme === "dark" ? "Dark Mode" : "Sky Teal Light";
+
+      topBar.appendChild(toggleBtn);
+      topBar.appendChild(modeTag);
+      container.insertBefore(topBar, container.firstChild);
+    }
+
+    if (document.getElementById("sideMenuDrawer")) return;
+
     const backdrop = document.createElement("div");
     backdrop.id = "sideMenuBackdrop";
     backdrop.dataset.extrasKeep = "1";
@@ -149,7 +161,6 @@
     backdrop.style.zIndex = "1002";
     backdrop.style.display = "none";
 
-    // बगल का मेनू पैनल (Drawer)
     const drawer = document.createElement("aside");
     drawer.id = "sideMenuDrawer";
     drawer.dataset.extrasKeep = "1";
@@ -191,7 +202,6 @@
     headerRow.appendChild(titleEl);
     headerRow.appendChild(closeBtn);
 
-    // Settings सेक्शन
     const settingsBox = document.createElement("div");
     settingsBox.style.display = "flex";
     settingsBox.style.flexDirection = "column";
@@ -202,10 +212,7 @@
     settingsHeading.style.fontSize = "13px";
     settingsHeading.style.fontWeight = "700";
     settingsHeading.style.textTransform = "uppercase";
-    settingsHeading.style.letterSpacing = "0.04em";
-    settingsHeading.style.opacity = "0.85";
 
-    // Theme सेक्शन (Sky Teal Light & Dark Mode)
     const themeGroup = document.createElement("div");
     themeGroup.style.display = "flex";
     themeGroup.style.flexDirection = "column";
@@ -239,7 +246,6 @@
     themeGroup.appendChild(themeLabel);
     themeGroup.appendChild(themeSelect);
 
-    // Sound Toggle
     const soundRow = document.createElement("label");
     soundRow.style.display = "flex";
     soundRow.style.alignItems = "center";
@@ -258,7 +264,18 @@
     soundRow.appendChild(soundText);
     soundRow.appendChild(soundCheckbox);
 
-    // Day/Time Badge Toggle
+    const testSoundBtn = document.createElement("button");
+    testSoundBtn.type = "button";
+    testSoundBtn.textContent = "🔔 Test Sound";
+    testSoundBtn.style.padding = "6px 10px";
+    testSoundBtn.style.fontSize = "12px";
+    testSoundBtn.style.borderRadius = "6px";
+    testSoundBtn.addEventListener("click", () => {
+      if (typeof window.__playTaskAchievementSound === "function") {
+        window.__playTaskAchievementSound(true);
+      }
+    });
+
     const badgeRow = document.createElement("label");
     badgeRow.style.display = "flex";
     badgeRow.style.alignItems = "center";
@@ -277,7 +294,6 @@
     badgeRow.appendChild(badgeText);
     badgeRow.appendChild(badgeCheckbox);
 
-    // Reset Settings Button
     const resetBtn = document.createElement("button");
     resetBtn.type = "button";
     resetBtn.textContent = "Reset Settings";
@@ -293,6 +309,11 @@
         showScheduleBadge: Boolean(badgeCheckbox.checked),
       };
       saveSettings(current);
+      const tag = document.getElementById("activeThemeBadge");
+      if (tag) {
+        tag.textContent =
+          current.theme === "dark" ? "Dark Mode" : "Sky Teal Light";
+      }
       applyThemeAndPreferences(current);
     }
 
@@ -305,12 +326,13 @@
       themeSelect.value = DEFAULT_SETTINGS.theme;
       soundCheckbox.checked = DEFAULT_SETTINGS.soundEnabled;
       badgeCheckbox.checked = DEFAULT_SETTINGS.showScheduleBadge;
-      applyThemeAndPreferences(DEFAULT_SETTINGS);
+      syncFromControls();
     });
 
     settingsBox.appendChild(settingsHeading);
     settingsBox.appendChild(themeGroup);
     settingsBox.appendChild(soundRow);
+    settingsBox.appendChild(testSoundBtn);
     settingsBox.appendChild(badgeRow);
     settingsBox.appendChild(resetBtn);
 
@@ -327,13 +349,13 @@
       backdrop.style.display = "none";
     }
 
-    toggleBtn.addEventListener("click", openMenu);
+    const toggleBtn = document.getElementById("sideMenuToggleBtn");
+    if (toggleBtn) toggleBtn.addEventListener("click", openMenu);
     closeBtn.addEventListener("click", closeMenu);
     backdrop.addEventListener("click", closeMenu);
 
     document.body.appendChild(backdrop);
     document.body.appendChild(drawer);
-    document.body.appendChild(toggleBtn);
   }
 
   function runMenuAndTheme() {
