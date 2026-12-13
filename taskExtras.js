@@ -2,6 +2,7 @@
   const STORAGE_KEY = "mini_tasks_v1";
   const META_KEY = "mini_task_extras_v1";
   let isRendering = false;
+  let observer = null;
 
   function loadTasks() {
     try {
@@ -27,83 +28,23 @@
     localStorage.setItem(META_KEY, JSON.stringify(meta));
   }
 
-  // All और Pending के बगल वाले फ़िल्टर बटन में "✓" हटाकर "Completed" लिखना
-  function fixFilterLabels() {
+  // फ़िल्टर बार में Completed बटन का लेबल साफ़ "Completed" बनाए रखना
+  function ensureCompletedLabel() {
     const completedBtn = document.querySelector(
-      '.filter-row button:nth-child(3), .filter-btn[data-filter="completed"], button[data-filter="completed"]'
+      '.filter-row button[data-filter="completed"], .filter-btn[data-filter="completed"]'
     );
-    if (completedBtn) {
-      const current = (completedBtn.textContent || "").trim();
-      if (current !== "Completed") {
-        completedBtn.innerHTML = "Completed";
-      }
+    if (completedBtn && (completedBtn.textContent || "").trim() !== "Completed") {
+      completedBtn.textContent = "Completed";
     }
-
-    // यदि कहीं और भी अकेला "✓" फ़िल्टर बटन है तो उसे भी "Completed" करें
-    document.querySelectorAll(".filter-row button, .filter-btn").forEach((btn) => {
-      if (btn.dataset.extrasKeep === "1") return;
-      const t = (btn.textContent || "").trim();
-      if (t === "✓" || t === "✓ Completed") {
-        btn.innerHTML = "Completed";
-      }
-    });
   }
 
-  // टास्क के अंदर डुप्लिकेट "✓" हटाना
-  function removeDuplicateCheckMarks(li) {
-    let seenCheck = false;
-    const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
-    const toClean = [];
-    let node;
-
-    while ((node = walker.nextNode())) {
-      const parentEl = node.parentElement;
-      if (
-        parentEl &&
-        (parentEl.dataset.extrasKeep === "1" ||
-          parentEl.closest("[data-extras-keep='1']") ||
-          parentEl.closest("button"))
-      ) {
-        continue;
-      }
-      if (node.nodeValue && node.nodeValue.includes("✓")) {
-        toClean.push(node);
-      }
-    }
-
-    toClean.forEach((txtNode) => {
-      if (!seenCheck) {
-        seenCheck = true;
-        txtNode.nodeValue = txtNode.nodeValue.replace(/✓+/g, "✓");
-      } else {
-        txtNode.nodeValue = txtNode.nodeValue.replace(/✓+/g, "");
-      }
-    });
-  }
-
-  // टास्क का मुख्य टेक्स्ट एलिमेंट ढूँढना
   function findTaskTextElement(li) {
-    const candidates = Array.from(li.querySelectorAll("span, p, div, label"));
-    for (const el of candidates) {
-      if (
-        el.dataset.extrasKeep === "1" ||
-        el.closest("[data-extras-keep='1']") ||
-        el.querySelector("button, select, input")
-      ) {
-        continue;
-      }
-      const txt = (el.textContent || "").replace(/✓/g, "").trim();
-      if (
-        txt &&
-        txt !== "Pending" &&
-        txt !== "Completed" &&
-        txt !== "Delete" &&
-        txt !== "Edit" &&
-        txt !== "High" &&
-        txt !== "Medium" &&
-        txt !== "Low"
-      ) {
-        return el;
+    const leftDiv = li.querySelector(".task-left");
+    if (leftDiv) {
+      const spans = Array.from(leftDiv.querySelectorAll("span"));
+      for (const s of spans) {
+        const t = (s.textContent || "").trim();
+        if (t && t !== "✓") return s;
       }
     }
     return null;
@@ -113,54 +54,7 @@
     if (taskObj && typeof taskObj.completed === "boolean") {
       return taskObj.completed;
     }
-    if (li.classList.contains("completed") || li.dataset.completed === "true") {
-      return true;
-    }
-    const textEl = findTaskTextElement(li);
-    if (
-      textEl &&
-      getComputedStyle(textEl).textDecorationLine.includes("line-through")
-    ) {
-      return true;
-    }
-    return false;
-  }
-
-  function applyCompletedVisual(li, completed) {
-    removeDuplicateCheckMarks(li);
-
-    const textEl = findTaskTextElement(li);
-    if (textEl) {
-      textEl.style.textDecoration = completed ? "line-through" : "none";
-      textEl.style.wordBreak = "break-word";
-      textEl.style.overflowWrap = "anywhere";
-      textEl.style.flex = "1 1 auto";
-      textEl.style.minWidth = "90px";
-    }
-
-    if (completed) {
-      li.classList.add("completed");
-      li.dataset.completed = "true";
-    } else {
-      li.classList.remove("completed");
-      li.dataset.completed = "false";
-    }
-
-    li.querySelectorAll("button").forEach((btn) => {
-      if (
-        btn.dataset.extrasKeep === "1" ||
-        btn.closest("[data-extras-keep='1']")
-      ) {
-        return;
-      }
-      btn.style.flexShrink = "0";
-      const t = (btn.textContent || "").trim();
-      if (completed && (t === "Pending" || t === "Completed" || t === "✓")) {
-        btn.textContent = "✓";
-      } else if (!completed && t === "✓") {
-        btn.textContent = "Pending";
-      }
-    });
+    return li.classList.contains("completed");
   }
 
   function ensureToolbar() {
@@ -183,14 +77,12 @@
       bar.style.border = "1px solid #e2e8f0";
       bar.style.borderRadius = "6px";
       bar.style.fontSize = "13px";
-      bar.style.textDecoration = "none";
 
       const counterSpan = document.createElement("span");
       counterSpan.id = "taskExtrasCounter";
       counterSpan.dataset.extrasKeep = "1";
       counterSpan.style.fontWeight = "600";
       counterSpan.style.color = "#1e293b";
-      counterSpan.style.textDecoration = "none";
 
       const clearBtn = document.createElement("button");
       clearBtn.id = "clearCompletedBtn";
@@ -205,7 +97,6 @@
       clearBtn.style.color = "#0f172a";
       clearBtn.style.fontSize = "12px";
       clearBtn.style.fontWeight = "500";
-      clearBtn.style.textDecoration = "none";
 
       clearBtn.addEventListener("click", () => {
         const currentTasks = loadTasks();
@@ -220,20 +111,15 @@
         saveMeta(meta);
         saveTasks(remaining);
 
-        const taskListEl = document.getElementById("taskList");
-        if (taskListEl) {
-          Array.from(taskListEl.children).forEach((li) => {
-            const hasCheck =
-              li.textContent.includes("✓") ||
-              li.classList.contains("completed") ||
-              li.dataset.completed === "true";
-            if (hasCheck) {
-              li.remove();
-            }
-          });
+        // app.js को ताज़ा स्टेट से दोबारा रेंडर कराने के लिए वर्तमान फ़िल्टर बटन पर क्लिक
+        const activeFilterBtn =
+          document.querySelector(".filter-row .filter-btn.active") ||
+          document.querySelector(".filter-row .filter-btn");
+        if (activeFilterBtn) {
+          activeFilterBtn.click();
+        } else {
+          location.reload();
         }
-
-        runExtras();
       });
 
       bar.appendChild(counterSpan);
@@ -248,18 +134,8 @@
     if (!counterEl || !taskList) return;
 
     const tasks = loadTasks();
-    const items = Array.from(taskList.children);
-
-    const total = tasks.length > 0 ? tasks.length : items.length;
-    const completed =
-      tasks.length > 0
-        ? tasks.filter((t) => Boolean(t.completed)).length
-        : items.filter(
-            (li) =>
-              li.classList.contains("completed") ||
-              li.dataset.completed === "true" ||
-              li.textContent.includes("✓")
-          ).length;
+    const total = tasks.length;
+    const completed = tasks.filter((t) => Boolean(t.completed)).length;
     const pending = Math.max(0, total - completed);
 
     counterEl.textContent = `Total: ${total} | Pending: ${pending} | Completed: ${completed}`;
@@ -271,25 +147,31 @@
 
     const tasks = loadTasks();
     const meta = loadMeta();
-    const items = Array.from(taskList.children);
+    const items = Array.from(taskList.querySelectorAll("li.task-item"));
 
     items.forEach((li, index) => {
-      li.style.display = "flex";
-      li.style.flexWrap = "nowrap";
-      li.style.alignItems = "center";
-      li.style.gap = "6px";
+      const textEl = findTaskTextElement(li);
+      const currentText = textEl ? textEl.textContent.trim() : "";
 
-      const taskObj = tasks[index];
-      const completed = isTaskCompleted(li, taskObj);
-      applyCompletedVisual(li, completed);
+      const matchedTask =
+        tasks.find((t) => t.text === currentText) || tasks[index] || null;
+      const completed = isTaskCompleted(li, matchedTask);
 
-      let controlsWrap = li.querySelector("[data-extras-controls='1']");
+      if (textEl) {
+        textEl.style.textDecoration = completed ? "line-through" : "none";
+        textEl.style.wordBreak = "break-word";
+        textEl.style.overflowWrap = "anywhere";
+      }
+
       const taskId =
-        taskObj && taskObj.id != null ? String(taskObj.id) : `idx_${index}`;
+        matchedTask && matchedTask.id != null
+          ? String(matchedTask.id)
+          : `idx_${index}`;
       if (!meta[taskId]) {
         meta[taskId] = "Medium";
       }
 
+      let controlsWrap = li.querySelector("[data-extras-controls='1']");
       if (!controlsWrap) {
         controlsWrap = document.createElement("span");
         controlsWrap.dataset.extrasKeep = "1";
@@ -298,7 +180,7 @@
         controlsWrap.style.alignItems = "center";
         controlsWrap.style.gap = "5px";
         controlsWrap.style.flexShrink = "0";
-        controlsWrap.style.textDecoration = "none";
+        controlsWrap.style.marginLeft = "6px";
 
         const prioritySelect = document.createElement("select");
         prioritySelect.dataset.extrasKeep = "1";
@@ -308,7 +190,6 @@
         prioritySelect.style.fontSize = "12px";
         prioritySelect.style.cursor = "pointer";
         prioritySelect.style.flexShrink = "0";
-        prioritySelect.style.textDecoration = "none";
 
         ["High", "Medium", "Low"].forEach((level) => {
           const opt = document.createElement("option");
@@ -319,7 +200,6 @@
         });
 
         function applyPriorityStyle(level) {
-          prioritySelect.style.textDecoration = "none";
           if (level === "High") {
             prioritySelect.style.backgroundColor = "#fee2e2";
             prioritySelect.style.color = "#b91c1c";
@@ -353,89 +233,80 @@
         editBtn.style.color = "#1e293b";
         editBtn.style.fontSize = "12px";
         editBtn.style.flexShrink = "0";
-        editBtn.style.textDecoration = "none";
 
         editBtn.addEventListener("click", () => {
-          const textEl = findTaskTextElement(li);
-          const currentLabel = textEl
-            ? textEl.textContent.replace(/✓/g, "").trim()
-            : "";
-          const wasCompleted = isTaskCompleted(li, taskObj);
+          const latestTextEl = findTaskTextElement(li);
+          const beforeText = latestTextEl
+            ? latestTextEl.textContent.trim()
+            : currentText;
+          const updated = prompt("नया टास्क नाम लिखें / Edit task:", beforeText);
+          if (updated === null) return;
 
-          const updatedText = prompt(
-            "नया टास्क नाम लिखें / Edit task:",
-            currentLabel
-          );
-          if (updatedText === null) return;
-
-          const trimmed = updatedText.trim();
+          const trimmed = updated.trim();
           if (!trimmed) return;
 
-          if (textEl) {
-            textEl.textContent = trimmed;
-          }
-
           const currentTasks = loadTasks();
-          if (currentTasks.length > 0) {
-            const matchedIndex = currentTasks.findIndex(
-              (t) => t.text === currentLabel || (taskObj && t.id === taskObj.id)
-            );
-            const targetIdx = matchedIndex !== -1 ? matchedIndex : index;
-            if (currentTasks[targetIdx]) {
-              currentTasks[targetIdx].text = trimmed;
-              if (wasCompleted) {
-                currentTasks[targetIdx].completed = true;
-              }
-              saveTasks(currentTasks);
-            }
+          const targetIdx = currentTasks.findIndex((t) =>
+            matchedTask && matchedTask.id != null
+              ? t.id === matchedTask.id
+              : t.text === beforeText
+          );
+
+          if (targetIdx !== -1) {
+            currentTasks[targetIdx].text = trimmed;
+            saveTasks(currentTasks);
           }
 
-          applyCompletedVisual(li, wasCompleted);
-          updateCounter();
+          if (latestTextEl) {
+            latestTextEl.textContent = trimmed;
+          }
+
+          runOnce();
         });
 
         controlsWrap.appendChild(prioritySelect);
         controlsWrap.appendChild(editBtn);
-        li.appendChild(controlsWrap);
-      }
 
-      controlsWrap.style.textDecoration = "none";
-      controlsWrap.querySelectorAll("select, button, option").forEach((node) => {
-        node.style.textDecoration = "none";
-      });
+        const actionsDiv = li.querySelector(".task-actions");
+        if (actionsDiv) {
+          actionsDiv.appendChild(controlsWrap);
+        } else {
+          li.appendChild(controlsWrap);
+        }
+      }
     });
   }
 
-  function runExtras() {
+  function runOnce() {
     if (isRendering) return;
     isRendering = true;
     try {
-      fixFilterLabels();
+      if (observer) observer.disconnect();
+      ensureCompletedLabel();
       ensureToolbar();
       enhanceTaskItems();
       updateCounter();
-      fixFilterLabels();
     } finally {
       isRendering = false;
+      startObserver();
+    }
+  }
+
+  function startObserver() {
+    if (!observer) {
+      observer = new MutationObserver(() => {
+        clearTimeout(window.__taskExtrasTimer);
+        window.__taskExtrasTimer = setTimeout(runOnce, 30);
+      });
+    }
+    const target = document.getElementById("taskList") || document.querySelector(".filter-row") || document.body;
+    if (target) {
+      observer.observe(target, { childList: true, subtree: true });
     }
   }
 
   window.addEventListener("DOMContentLoaded", () => {
-    runExtras();
-    setInterval(fixFilterLabels, 250);
-  });
-
-  document.addEventListener("click", () => {
-    setTimeout(runExtras, 20);
-  });
-
-  const observer = new MutationObserver(() => {
-    clearTimeout(window.__taskExtrasTimer);
-    window.__taskExtrasTimer = setTimeout(runExtras, 25);
-  });
-
-  observer.observe(document.body || document.documentElement, {
-    childList: true,
-    subtree: true,
+    runOnce();
+    startObserver();
   });
 })();
