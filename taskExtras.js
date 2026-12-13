@@ -27,24 +27,25 @@
     localStorage.setItem(META_KEY, JSON.stringify(meta));
   }
 
-  // ऊपर फ़िल्टर बटन में "✓" के बजाय शब्दों में "Completed" दिखाना
+  // 1. All और Pending के बगल वाले फ़िल्टर बटन में "✓" हटाकर "Completed" लिखना
   function fixFilterLabels() {
     const bar = document.getElementById("taskExtrasBar");
     const taskList = document.getElementById("taskList");
 
-    document.querySelectorAll("button, a, span, div, label").forEach((el) => {
-      if (el.dataset.extrasKeep === "1") return;
-      if (bar && bar.contains(el)) return;
-      if (taskList && taskList.contains(el)) return;
+    const candidates = document.querySelectorAll("button, a, span, div, label");
+    for (const el of candidates) {
+      if (el.dataset.extrasKeep === "1") continue;
+      if (bar && bar.contains(el)) continue;
+      if (taskList && taskList.contains(el)) continue;
 
-      const fullText = (el.textContent || "").trim();
-      if (fullText === "✓" || fullText === "✓ Completed") {
+      const raw = (el.textContent || "").trim();
+      if (raw === "✓" || raw === "✓ Completed") {
         el.textContent = "Completed";
       }
-    });
+    }
   }
 
-  // टास्क के अंदर डुप्लिकेट "✓" टेक्स्ट नोड्स हटाना
+  // टास्क के अंदर डुप्लिकेट "✓" हटाना
   function removeDuplicateCheckMarks(li) {
     let seenCheck = false;
     const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
@@ -104,7 +105,6 @@
     return null;
   }
 
-  // टास्क पूरा (Completed) है या नहीं
   function isTaskCompleted(li, taskObj) {
     if (taskObj && typeof taskObj.completed === "boolean") {
       return taskObj.completed;
@@ -122,7 +122,6 @@
     return false;
   }
 
-  // Completed टास्क पर line-through और एक "✓" बनाए रखना
   function applyCompletedVisual(li, completed) {
     removeDuplicateCheckMarks(li);
 
@@ -131,6 +130,8 @@
       textEl.style.textDecoration = completed ? "line-through" : "none";
       textEl.style.wordBreak = "break-word";
       textEl.style.overflowWrap = "anywhere";
+      textEl.style.flex = "1 1 auto";
+      textEl.style.minWidth = "90px";
     }
 
     if (completed) {
@@ -148,6 +149,7 @@
       ) {
         return;
       }
+      btn.style.flexShrink = "0";
       const t = (btn.textContent || "").trim();
       if (completed && (t === "Pending" || t === "Completed" || t === "✓")) {
         btn.textContent = "✓";
@@ -157,7 +159,6 @@
     });
   }
 
-  // काउंटर और Clear Completed बार
   function ensureToolbar() {
     const taskList = document.getElementById("taskList");
     if (!taskList || !taskList.parentElement) return;
@@ -237,7 +238,6 @@
     }
   }
 
-  // काउंटर अपडेट करना
   function updateCounter() {
     const counterEl = document.getElementById("taskExtrasCounter");
     const taskList = document.getElementById("taskList");
@@ -261,7 +261,6 @@
     counterEl.textContent = `Total: ${total} | Pending: ${pending} | Completed: ${completed}`;
   }
 
-  // हर टास्क आइटम की लेआउट, Priority और Edit बटन को साफ़ रखना
   function enhanceTaskItems() {
     const taskList = document.getElementById("taskList");
     if (!taskList) return;
@@ -272,9 +271,9 @@
 
     items.forEach((li, index) => {
       li.style.display = "flex";
-      li.style.flexWrap = "wrap";
+      li.style.flexWrap = "nowrap";
       li.style.alignItems = "center";
-      li.style.gap = "8px";
+      li.style.gap = "6px";
 
       const taskObj = tasks[index];
       const completed = isTaskCompleted(li, taskObj);
@@ -293,17 +292,18 @@
         controlsWrap.dataset.extrasControls = "1";
         controlsWrap.style.display = "inline-flex";
         controlsWrap.style.alignItems = "center";
-        controlsWrap.style.gap = "6px";
+        controlsWrap.style.gap = "5px";
         controlsWrap.style.flexShrink = "0";
         controlsWrap.style.textDecoration = "none";
 
         const prioritySelect = document.createElement("select");
         prioritySelect.dataset.extrasKeep = "1";
-        prioritySelect.style.padding = "4px 8px";
+        prioritySelect.style.padding = "3px 6px";
         prioritySelect.style.borderRadius = "4px";
         prioritySelect.style.border = "1px solid #cbd5e1";
         prioritySelect.style.fontSize = "12px";
         prioritySelect.style.cursor = "pointer";
+        prioritySelect.style.flexShrink = "0";
         prioritySelect.style.textDecoration = "none";
 
         ["High", "Medium", "Low"].forEach((level) => {
@@ -342,12 +342,13 @@
         editBtn.dataset.extrasKeep = "1";
         editBtn.textContent = "Edit";
         editBtn.style.cursor = "pointer";
-        editBtn.style.padding = "4px 10px";
+        editBtn.style.padding = "3px 8px";
         editBtn.style.borderRadius = "4px";
         editBtn.style.border = "1px solid #cbd5e1";
         editBtn.style.backgroundColor = "#ffffff";
         editBtn.style.color = "#1e293b";
         editBtn.style.fontSize = "12px";
+        editBtn.style.flexShrink = "0";
         editBtn.style.textDecoration = "none";
 
         editBtn.addEventListener("click", () => {
@@ -409,19 +410,24 @@
       ensureToolbar();
       enhanceTaskItems();
       updateCounter();
+      fixFilterLabels();
     } finally {
       isRendering = false;
     }
   }
 
-  window.addEventListener("DOMContentLoaded", runExtras);
-  window.addEventListener("load", () => {
-    setTimeout(fixFilterLabels, 50);
+  window.addEventListener("DOMContentLoaded", () => {
+    runExtras();
+    setInterval(fixFilterLabels, 250);
+  });
+
+  document.addEventListener("click", () => {
+    setTimeout(runExtras, 20);
   });
 
   const observer = new MutationObserver(() => {
     clearTimeout(window.__taskExtrasTimer);
-    window.__taskExtrasTimer = setTimeout(runExtras, 30);
+    window.__taskExtrasTimer = setTimeout(runExtras, 25);
   });
 
   observer.observe(document.body || document.documentElement, {
