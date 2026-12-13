@@ -1,5 +1,5 @@
 const taskInput = document.getElementById("taskInput");
-const addTaskBtn = document.getElementById("addTaskBtn");
+const addBtn = document.getElementById("addBtn");
 const taskList = document.getElementById("taskList");
 const filterButtons = document.querySelectorAll(".filter-btn");
 
@@ -117,7 +117,7 @@ function renderTasks() {
   });
 }
 
-addTaskBtn.addEventListener("click", addTask);
+addBtn.addEventListener("click", addTask);
 
 taskInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
