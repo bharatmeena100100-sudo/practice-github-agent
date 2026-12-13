@@ -27,40 +27,58 @@
     localStorage.setItem(META_KEY, JSON.stringify(meta));
   }
 
-  // 1. ऊपर फ़िल्टर बार में "✓" की जगह "Completed" करना
+  // 1. पूरे पेज में फ़िल्टर बार के "✓" को "Completed" करना
   function fixFilterLabels() {
-    const taskList = document.getElementById("taskList");
-    const container = taskList && taskList.parentElement ? taskList.parentElement : document.body;
-    if (!container) return;
+    const bar = document.getElementById("taskExtrasBar");
+    document.querySelectorAll("button, a, span, div").forEach((el) => {
+      if (el.dataset.extrasKeep === "1") return;
+      if (bar && bar.contains(el)) return;
+      if (el.closest("li") || el.closest("#taskList")) return;
 
-    container.querySelectorAll("button, a, span").forEach((el) => {
-      if (el.dataset.extrasKeep === "1" || el.closest("li") || el.closest("#taskExtrasBar")) {
-        return;
-      }
-      const txt = (el.textContent || "").trim();
-      if (txt === "✓" || txt === "✓ Completed") {
-        el.textContent = "Completed";
-      }
-    });
-  }
-
-  // 2. फालतू इनपुट बॉक्स हटाना
-  function cleanStrayBoxes() {
-    const taskList = document.getElementById("taskList");
-    const root = taskList && taskList.parentElement ? taskList.parentElement : document.body;
-    if (!root) return;
-
-    root.querySelectorAll("input, textarea").forEach((el) => {
-      if (el.closest("#taskExtrasBar")) return;
-      const isMainAddInput =
-        el.id && /task|todo|input|new/i.test(el.id) && !el.closest("li");
-      if (!isMainAddInput && el.closest("li")) {
-        el.remove();
+      // सिर्फ़ ऐसे छोटे एलिमेंट जिनका सीधा टेक्स्ट "✓" या "✓ Completed" हो
+      if (el.children.length === 0) {
+        const txt = (el.textContent || "").trim();
+        if (txt === "✓" || txt === "✓ Completed") {
+          el.textContent = "Completed";
+        }
       }
     });
   }
 
-  // टास्क का मुख्य टेक्स्ट एलिमेंट ढूँढना
+  // किसी टास्क के अंदर मौजूद अतिरिक्त/डुप्लिकेट "✓" टेक्स्ट नोड्स हटाना
+  function removeDuplicateCheckMarks(li) {
+    let seenCheck = false;
+
+    const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+    const toClean = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      const parentEl = node.parentElement;
+      if (parentEl && (parentEl.dataset.extrasKeep === "1" || parentEl.closest("[data-extras-keep='1']"))) {
+        continue;
+      }
+      // बटन के अंदर का टेक्स्ट छोड़ दें (बटन अपना "✓" खुद संभालेगा)
+      if (parentEl && parentEl.closest("button")) {
+        continue;
+      }
+      if (node.nodeValue && node.nodeValue.includes("✓")) {
+        toClean.push(node);
+      }
+    }
+
+    toClean.forEach((txtNode) => {
+      if (!seenCheck) {
+        seenCheck = true;
+        // पहले वाले "✓" को अकेला साफ रखें
+        txtNode.nodeValue = txtNode.nodeValue.replace(/✓+/g, "✓").trim() ? txtNode.nodeValue.replace(/✓+/g, "✓") : "✓";
+      } else {
+        // अतिरिक्त "✓" हटा दें
+        txtNode.nodeValue = txtNode.nodeValue.replace(/✓+/g, "");
+      }
+    });
+  }
+
+  // टास्क का मुख्य टेक्स्ट एलिमेंट ढूँढना (बिना "✓" के)
   function findTaskTextElement(li) {
     const candidates = Array.from(li.querySelectorAll("span, p, div, label"));
     for (const el of candidates) {
@@ -71,10 +89,9 @@
       ) {
         continue;
       }
-      const txt = (el.textContent || "").trim();
+      const txt = (el.textContent || "").replace(/✓/g, "").trim();
       if (
         txt &&
-        txt !== "✓" &&
         txt !== "Pending" &&
         txt !== "Completed" &&
         txt !== "Delete" &&
@@ -104,12 +121,19 @@
     return false;
   }
 
-  // Completed टास्क पर बीच की लाइन (line-through) और "✓" बनाए रखना
+  // Completed टास्क पर बीच की लाइन (line-through) और सिर्फ़ एक "✓" बनाए रखना
   function applyCompletedVisual(li, completed) {
+    removeDuplicateCheckMarks(li);
+
     const textEl = findTaskTextElement(li);
     if (textEl) {
+      // यदि टेक्स्ट नोड के अंदर "✓" चिपका है तो अलग रखें
+      if (textEl.textContent && textEl.textContent.trim() === "✓") {
+        textEl.textContent = completed ? "✓" : "";
+      }
       textEl.style.textDecoration = completed ? "line-through" : "none";
     }
+
     if (completed) {
       li.classList.add("completed");
       li.dataset.completed = "true";
@@ -118,19 +142,19 @@
       li.dataset.completed = "false";
     }
 
-    // टास्क के अंदर वाले completion बटन/बैज पर "✓" दिखाएँ
-    li.querySelectorAll("button, span").forEach((el) => {
-      if (el.dataset.extrasKeep === "1" || el.closest("[data-extras-keep='1']")) return;
-      const t = (el.textContent || "").trim();
+    // टास्क के अंदर वाले completion बटन पर सही लेबल
+    li.querySelectorAll("button").forEach((btn) => {
+      if (btn.dataset.extrasKeep === "1" || btn.closest("[data-extras-keep='1']")) return;
+      const t = (btn.textContent || "").trim();
       if (completed && (t === "Pending" || t === "Completed" || t === "✓")) {
-        el.textContent = "✓";
+        btn.textContent = "✓";
       } else if (!completed && t === "✓") {
-        el.textContent = "Pending";
+        btn.textContent = "Pending";
       }
     });
   }
 
-  // काउंटर और Clear Completed बार बनाना
+  // काउंटर और "Clear Completed" बटन बार बनाना
   function ensureToolbar() {
     const taskList = document.getElementById("taskList");
     if (!taskList || !taskList.parentElement) return;
@@ -157,6 +181,7 @@
       counterSpan.id = "taskExtrasCounter";
       counterSpan.dataset.extrasKeep = "1";
       counterSpan.style.fontWeight = "600";
+      counterSpan.style.color = "#1e293b";
       counterSpan.style.textDecoration = "none";
 
       const clearBtn = document.createElement("button");
@@ -165,10 +190,14 @@
       clearBtn.dataset.extrasKeep = "1";
       clearBtn.textContent = "Clear Completed";
       clearBtn.style.cursor = "pointer";
-      clearBtn.style.padding = "4px 10px";
+      clearBtn.style.padding = "5px 12px";
       clearBtn.style.borderRadius = "5px";
-      clearBtn.style.border = "1px solid #cbd5e1";
+      clearBtn.style.border = "1px solid #94a3b8";
       clearBtn.style.backgroundColor = "#ffffff";
+      clearBtn.style.color = "#0f172a";
+      clearBtn.style.fontSize = "12px";
+      clearBtn.style.fontWeight = "500";
+      clearBtn.style.display = "inline-block";
       clearBtn.style.textDecoration = "none";
 
       clearBtn.addEventListener("click", () => {
@@ -203,6 +232,11 @@
       bar.appendChild(counterSpan);
       bar.appendChild(clearBtn);
       taskList.parentElement.insertBefore(bar, taskList);
+    } else {
+      const clearBtn = document.getElementById("clearCompletedBtn");
+      if (clearBtn && clearBtn.textContent.trim() !== "Clear Completed") {
+        clearBtn.textContent = "Clear Completed";
+      }
     }
   }
 
@@ -316,7 +350,9 @@
 
         editBtn.addEventListener("click", () => {
           const textEl = findTaskTextElement(li);
-          const currentLabel = textEl ? textEl.textContent.trim() : "";
+          const currentLabel = textEl
+            ? textEl.textContent.replace(/✓/g, "").trim()
+            : "";
           const wasCompleted = isTaskCompleted(li, taskObj);
 
           const updatedText = prompt(
@@ -347,7 +383,6 @@
             }
           }
 
-          // नाम बदलने के बाद भी Completed होने पर कट लाइन ("line-through") और "✓" कायम रखें
           applyCompletedVisual(li, wasCompleted);
           updateCounter();
         });
@@ -369,7 +404,6 @@
     isRendering = true;
     try {
       fixFilterLabels();
-      cleanStrayBoxes();
       ensureToolbar();
       enhanceTaskItems();
       updateCounter();
