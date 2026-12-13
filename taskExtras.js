@@ -72,24 +72,62 @@
     return li.classList.contains("completed");
   }
 
-  function handleClearCompleted() {
-    const currentTasks = loadTasks();
-    const completedTasks = currentTasks.filter((t) => Boolean(t.completed));
+  function getCompletedListForDelete() {
+    const storedTasks = loadTasks();
+    const fromStorage = storedTasks.filter((t) => Boolean(t.completed));
 
-    if (completedTasks.length === 0) {
+    if (fromStorage.length > 0) {
+      return { storedTasks, completedItems: fromStorage };
+    }
+
+    // यदि localStorage में completed नहीं मिला तो DOM में दिख रहे completed टास्क पकड़ें
+    const domCompleted = [];
+    document.querySelectorAll("#taskList li.task-item").forEach((li, idx) => {
+      const isDomDone =
+        li.classList.contains("completed") ||
+        Boolean(li.querySelector(".task-left span[style*='line-through']"));
+      if (isDomDone) {
+        const textEl = findTaskTextElement(li);
+        domCompleted.push({
+          id: storedTasks[idx] && storedTasks[idx].id != null ? storedTasks[idx].id : null,
+          text: textEl ? textEl.textContent.trim() : "",
+          completed: true,
+        });
+      }
+    });
+
+    return { storedTasks, completedItems: domCompleted };
+  }
+
+  function handleClearCompleted() {
+    const { storedTasks, completedItems } = getCompletedListForDelete();
+
+    if (completedItems.length === 0) {
       alert("कोई Completed टास्क नहीं है। / No completed tasks to clear.");
       return;
     }
 
     const confirmed = window.confirm(
-      `क्या आप सभी (${completedTasks.length}) Completed टास्क हमेशा के लिए डिलीट करना चाहते हैं? / Delete all completed tasks permanently?`
+      `क्या आप सभी (${completedItems.length}) Completed टास्क हमेशा के लिए डिलीट करना चाहते हैं? / Delete all completed tasks permanently?`
     );
     if (!confirmed) return;
 
-    const remainingTasks = currentTasks.filter((t) => !t.completed);
-    const meta = loadMeta();
+    const completedIds = new Set(
+      completedItems.filter((t) => t.id != null).map((t) => String(t.id))
+    );
+    const completedTexts = new Set(
+      completedItems.map((t) => (t.text || "").trim()).filter(Boolean)
+    );
 
-    completedTasks.forEach((t) => {
+    const remainingTasks = storedTasks.filter((t) => {
+      if (t.completed) return false;
+      if (t.id != null && completedIds.has(String(t.id))) return false;
+      if (completedTexts.has((t.text || "").trim())) return false;
+      return true;
+    });
+
+    const meta = loadMeta();
+    completedItems.forEach((t) => {
       if (t.id != null) {
         delete meta[String(t.id)];
       }
@@ -98,14 +136,19 @@
     saveMeta(meta);
     saveTasks(remainingTasks);
 
-    const activeFilterBtn =
-      document.querySelector(".filter-row .filter-btn.active") ||
-      document.querySelector(".filter-row .filter-btn");
-    if (activeFilterBtn) {
-      activeFilterBtn.click();
-    } else {
-      location.reload();
-    }
+    // स्क्रीन से भी तुरंत completed आइटम हटाएँ और पेज रिफ्रेश करके app.js स्टेट सिंक करें
+    document.querySelectorAll("#taskList li.task-item").forEach((li) => {
+      const textEl = findTaskTextElement(li);
+      const txt = textEl ? textEl.textContent.trim() : "";
+      if (
+        li.classList.contains("completed") ||
+        (txt && completedTexts.has(txt))
+      ) {
+        li.remove();
+      }
+    });
+
+    location.reload();
   }
 
   function ensureToolbar() {
