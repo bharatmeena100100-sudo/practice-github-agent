@@ -1,13 +1,10 @@
-if (window.__miniTaskSettings && window.__miniTaskSettings.soundEnabled === false) {
-  return;
-}
 (function () {
   const STORAGE_KEY = "mini_tasks_v1";
   const SCHEDULE_KEY = "mini_task_schedule_v1";
   let isApplying = false;
   let observer = null;
   let audioCtx = null;
-  let previousCompletedMap = new Map();
+  let completedSnapshot = new Map();
 
   function loadTasks() {
     try {
@@ -29,8 +26,24 @@ if (window.__miniTaskSettings && window.__miniTaskSettings.soundEnabled === fals
     localStorage.setItem(SCHEDULE_KEY, JSON.stringify(schedule));
   }
 
-  // बिना किसी बाहरी फ़ाइल के Web Audio API से हल्का अचीवमेंट साउंड बजाना
-  function playAchievementSound() {
+  function isSoundAllowed() {
+    if (
+      window.__miniTaskSettings &&
+      typeof window.__miniTaskSettings.soundEnabled === "boolean"
+    ) {
+      return window.__miniTaskSettings.soundEnabled;
+    }
+    try {
+      const s = JSON.parse(localStorage.getItem("mini_task_settings_v1") || "{}");
+      if (typeof s.soundEnabled === "boolean") return s.soundEnabled;
+    } catch {}
+    return true;
+  }
+
+  // Web Audio API से अचीवमेंट साउंड बजाना (forcePlay=true होने पर Test Sound बटन के लिए भी बजेगा)
+  function playAchievementSound(forcePlay = false) {
+    if (!forcePlay && !isSoundAllowed()) return;
+
     try {
       const AudioContextClass =
         window.AudioContext || window.webkitAudioContext;
@@ -45,55 +58,86 @@ if (window.__miniTaskSettings && window.__miniTaskSettings.soundEnabled === fals
 
       const now = audioCtx.currentTime;
 
-      // पहला सुर (C5 - 523.25 Hz)
       const osc1 = audioCtx.createOscillator();
       const gain1 = audioCtx.createGain();
       osc1.type = "sine";
       osc1.frequency.setValueAtTime(523.25, now);
       gain1.gain.setValueAtTime(0.001, now);
-      gain1.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
-      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      gain1.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
       osc1.connect(gain1);
       gain1.connect(audioCtx.destination);
       osc1.start(now);
-      osc1.stop(now + 0.17);
+      osc1.stop(now + 0.19);
 
-      // दूसरा ऊँचा सुर (G5 - 783.99 Hz) अचीवमेंट फील के लिए
       const osc2 = audioCtx.createOscillator();
       const gain2 = audioCtx.createGain();
       osc2.type = "triangle";
-      osc2.frequency.setValueAtTime(783.99, now + 0.11);
-      gain2.gain.setValueAtTime(0.001, now + 0.11);
-      gain2.gain.exponentialRampToValueAtTime(0.16, now + 0.13);
-      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc2.frequency.setValueAtTime(783.99, now + 0.12);
+      gain2.gain.setValueAtTime(0.001, now + 0.12);
+      gain2.gain.exponentialRampToValueAtTime(0.2, now + 0.14);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
       osc2.connect(gain2);
       gain2.connect(audioCtx.destination);
-      osc2.start(now + 0.11);
-      osc2.stop(now + 0.35);
-    } catch {
-      // यदि ब्राउज़र ऑडियो ब्लॉक करे तो चुपचाप अनदेखा करें
-    }
+      osc2.start(now + 0.12);
+      osc2.stop(now + 0.39);
+    } catch {}
   }
 
-  // टास्क के Pending से Completed होने पर साउंड ट्रिगर करना
-  function checkCompletionAndPlaySound() {
+  window.__playTaskAchievementSound = playAchievementSound;
+
+  function syncSnapshot() {
     const tasks = loadTasks();
-    const currentMap = new Map();
+    const next = new Map();
+    tasks.forEach((t, idx) => {
+      const k = t && t.id != null ? String(t.id) : `idx_${idx}`;
+      next.set(k, Boolean(t && t.completed));
+    });
+    completedSnapshot = next;
+  }
 
-    tasks.forEach((task, idx) => {
-      const key = task && task.id != null ? String(task.id) : `idx_${idx}`;
-      const isDone = Boolean(task && task.completed);
-      currentMap.set(key, isDone);
+  function detectNewlyCompletedAndPlay() {
+    const tasks = loadTasks();
+    let newlyCompleted = false;
+    const next = new Map();
 
-      if (previousCompletedMap.has(key)) {
-        const wasDone = previousCompletedMap.get(key);
-        if (!wasDone && isDone) {
-          playAchievementSound();
-        }
+    tasks.forEach((t, idx) => {
+      const k = t && t.id != null ? String(t.id) : `idx_${idx}`;
+      const nowDone = Boolean(t && t.completed);
+      next.set(k, nowDone);
+
+      const wasDone = completedSnapshot.has(k) ? completedSnapshot.get(k) : false;
+      if (!wasDone && nowDone) {
+        newlyCompleted = true;
       }
     });
 
-    previousCompletedMap = currentMap;
+    completedSnapshot = next;
+    if (newlyCompleted) {
+      playAchievementSound(false);
+    }
+  }
+
+  // टास्क लिस्ट में स्टेटस बटन क्लिक होते ही तुरंत AudioContext तैयार करें और बदलाव जाँचें
+  function attachDirectClickListener() {
+    const taskList = document.getElementById("taskList");
+    if (!taskList || taskList.dataset.soundClickBound === "1") return;
+    taskList.dataset.soundClickBound = "1";
+
+    taskList.addEventListener("click", () => {
+      try {
+        const AudioContextClass =
+          window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          if (!audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+        }
+      } catch {}
+
+      setTimeout(() => {
+        detectNewlyCompletedAndPlay();
+      }, 20);
+    });
   }
 
   function findTaskTextElement(li) {
@@ -140,7 +184,6 @@ if (window.__miniTaskSettings && window.__miniTaskSettings.soundEnabled === fals
       const dayVal = schedule[taskKey].day || "";
       const timeVal = schedule[taskKey].time || "";
 
-      // दिन और समय दिखाने वाला छोटा बैज
       let badge = li.querySelector("[data-schedule-badge='1']");
       if (!badge) {
         badge = document.createElement("span");
@@ -172,7 +215,6 @@ if (window.__miniTaskSettings && window.__miniTaskSettings.soundEnabled === fals
         leftDiv.appendChild(badge);
       }
 
-      // दिन (Day) और समय (Time) चुनने के कंट्रोल
       let schedWrap = li.querySelector("[data-schedule-controls='1']");
       if (!schedWrap) {
         schedWrap = document.createElement("span");
@@ -275,7 +317,8 @@ if (window.__miniTaskSettings && window.__miniTaskSettings.soundEnabled === fals
     isApplying = true;
     try {
       if (observer) observer.disconnect();
-      checkCompletionAndPlaySound();
+      attachDirectClickListener();
+      detectNewlyCompletedAndPlay();
       enhanceScheduleControls();
     } finally {
       isApplying = false;
@@ -287,7 +330,7 @@ if (window.__miniTaskSettings && window.__miniTaskSettings.soundEnabled === fals
     if (!observer) {
       observer = new MutationObserver(() => {
         clearTimeout(window.__taskScheduleSoundTimer);
-        window.__taskScheduleSoundTimer = setTimeout(runScheduleAndSound, 35);
+        window.__taskScheduleSoundTimer = setTimeout(runScheduleAndSound, 25);
       });
     }
     const target = document.getElementById("taskList") || document.body;
@@ -297,13 +340,8 @@ if (window.__miniTaskSettings && window.__miniTaskSettings.soundEnabled === fals
   }
 
   window.addEventListener("DOMContentLoaded", () => {
-    // शुरुआती लोड पर पिछली स्थिति रिकॉर्ड करें ताकि बिना क्लिक के साउंड न बजे
-    const initialTasks = loadTasks();
-    initialTasks.forEach((task, idx) => {
-      const key = task && task.id != null ? String(task.id) : `idx_${idx}`;
-      previousCompletedMap.set(key, Boolean(task && task.completed));
-    });
-
+    syncSnapshot();
+    attachDirectClickListener();
     enhanceScheduleControls();
     startObserver();
   });
