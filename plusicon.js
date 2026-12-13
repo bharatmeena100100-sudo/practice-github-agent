@@ -2,6 +2,10 @@
   function ensurePlusIcon() {
     const addBtn = document.getElementById("addBtn");
     if (!addBtn || !addBtn.parentElement) return;
+
+    // Add बटन को बिना डिलीट किए स्क्रीन से छिपाएँ
+    addBtn.style.display = "none";
+
     if (document.getElementById("plusQuickAddBtn")) return;
 
     const plusBtn = document.createElement("button");
@@ -24,5 +28,5 @@
   }
 
   window.addEventListener("DOMContentLoaded", ensurePlusIcon);
-  setTimeout(ensurePlusicon, 100);
+  setTimeout(ensurePlusIcon, 100);
 })();
